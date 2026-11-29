@@ -44,12 +44,15 @@ async function openPayment(page, id) {
 }
 
 async function selectCash(page, placeholder) {
-    const select = page.getByPlaceholder(placeholder, { exact: true }).filter({ visible: true });
-    await select.focus();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Tab');
+    const select = page.getByPlaceholder(placeholder, { exact: true })
+        .filter({ visible: true });
+
+    await select.click();
+    const label = placeholder === '- Select Account -' ? 'Cash ($)' : 'Cash';
+    await page.locator('.el-select-dropdown:visible')
+    .getByText(label, { exact: true })
+    .click();
+
     await expect(select).toHaveValue(/^Cash/);
 }
 
@@ -89,7 +92,17 @@ test('PAY-UI-01 explains an excessive payment and accepts a corrected payment', 
     await expect(page.getByText(/passes the total|payment not added/i).filter({ visible: true }).first()).toBeVisible();
     expect(await api(request, 'GET', `documents/${invoice.id}/transactions`)).toHaveLength(0);
 
-    await changeLastCent(amount, '0', '$100.00');
+    await expect(amount).toHaveValue('$100.01');
+
+    for (let digit = 0; digit < 5; digit++) {
+        await amount.press('End');
+        await amount.press('Backspace');
+                }
+    await expect(amount).toHaveValue('$0.00');
+
+    await amount.press('End');
+    await amount.pressSequentially('10000');
+    await expect(amount).toHaveValue('$100.00');
     await expect(amount).toBeFocused();
     for (let tab = 0; tab < 12 && !(await save.evaluate((element) => element === document.activeElement)); tab++) {
         await page.keyboard.press('Tab');
@@ -226,9 +239,19 @@ test('S2-PAY-04 records a partial payment and then the remainder', async ({ page
         await selectCash(page, '- Select Payment Method -');
         const amount = form.locator('input[name="amount"]').filter({ visible: true });
         if (status === 'partial') {
-            await amount.press('Control+a');
-            await amount.pressSequentially('40.00');
-        }
+    await expect(amount).toHaveValue('$100.00');
+
+    for (let digit = 0; digit < 5; digit++) {
+        await amount.press('End');
+        await amount.press('Backspace');
+    }
+    await expect(amount).toHaveValue('$0.00');
+
+    await amount.press('End');
+    await amount.pressSequentially('4000');
+    await expect(amount).toHaveValue('$40.00');
+    await page.getByRole('heading', { name: 'New Payment', exact: true }).click();
+}
         await expect(amount).toHaveValue(`$${input}`);
         await page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }).click();
         await expect(form).toBeHidden({ timeout: 60000 });
