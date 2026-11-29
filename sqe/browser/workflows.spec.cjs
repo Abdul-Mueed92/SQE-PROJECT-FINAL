@@ -92,7 +92,17 @@ test('PAY-UI-01 explains an excessive payment and accepts a corrected payment', 
     await expect(page.getByText(/passes the total|payment not added/i).filter({ visible: true }).first()).toBeVisible();
     expect(await api(request, 'GET', `documents/${invoice.id}/transactions`)).toHaveLength(0);
 
-    await changeLastCent(amount, '0', '$100.00');
+    await expect(amount).toHaveValue('$100.01');
+
+    for (let digit = 0; digit < 5; digit++) {
+        await amount.press('End');
+        await amount.press('Backspace');
+                }
+    await expect(amount).toHaveValue('$0.00');
+
+    await amount.press('End');
+    await amount.pressSequentially('10000');
+    await expect(amount).toHaveValue('$100.00');
     await expect(amount).toBeFocused();
     for (let tab = 0; tab < 12 && !(await save.evaluate((element) => element === document.activeElement)); tab++) {
         await page.keyboard.press('Tab');
